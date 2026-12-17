@@ -106,6 +106,29 @@ export async function POST(req: NextRequest, ctx: Ctx) {
       );
     }
 
+    // With the Space control plane, site work runs there as the signed-in customer (which also
+    // checks they own the site). The direct-bench path below is for local mode only.
+    if (frappeControlEnabled() && body.action !== "set-plan") {
+      const sid = await getSid();
+      if (!sid) {
+        return NextResponse.json({ ok: false, error: "Not signed in." }, { status: 401 });
+      }
+      const [method, args] =
+        body.action === "install-app"
+          ? ["install_app", { app_package: body.package }]
+          : body.action === "uninstall-app"
+            ? ["uninstall_app", { app_package: body.package }]
+            : body.action === "migrate"
+              ? ["update_site", {}]
+              : ["clear_site_cache", {}];
+      const data = await callMethod<{ job?: string }>(
+        `space.api.v1.space.${method}`,
+        { name: slug, ...args },
+        sid,
+      );
+      return NextResponse.json({ ok: true, action: body.action, job: data?.job, controlPlane: "space" });
+    }
+
     if (body.action === "install-app") {
       const result = await manageInstallApp(hostname, body.package);
       if (!result.ok) return NextResponse.json(result, { status: 400 });

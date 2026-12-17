@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, ExternalLink, Boxes } from "lucide-react";
 import { formatMb } from "@/lib/format";
+import { waitForJob } from "@/lib/site-jobs";
 import { SiteUsageGraph } from "@/components/SiteUsageGraph";
 import { CheckoutPanel, type CheckoutSuccess } from "@/components/CheckoutPanel";
 import { LifecycleCard } from "@/components/LifecycleCard";
@@ -104,10 +105,15 @@ export function SiteManage({ slug }: Props) {
         router.push("/");
         return;
       }
+      if (data.job) {
+        setNotice("Working on it. This can take a few minutes.");
+        await waitForJob(String(data.job));
+      }
       setNotice(successMsg);
       await load();
       if (body.action === "install-app") setSelectedInstall("");
     } catch (err) {
+      setNotice(null);
       setError(err instanceof Error ? err.message : "Action failed");
     } finally {
       setBusy(null);
